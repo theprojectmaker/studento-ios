@@ -263,7 +263,7 @@ export function resolveSchedule(shared: Shared, personal: PersonalSchedule | nul
     for (const [k, room] of Object.entries(personal.rooms ?? {})) if (room) details[k] = { room };
     return { data: sharedData, names: personal.classNames ?? {}, details };
   }
-  return { data: { customDays: [], override: null, personal }, names: {}, details: {} };
+  return { data: { customDays: shared.customDays, override: null, personal }, names: {}, details: {} };
 }
 
 export function scheduleData(s: State = state): ScheduleData {

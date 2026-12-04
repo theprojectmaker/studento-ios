@@ -10,7 +10,7 @@ import { Button, Divider, Field, Note, Screen, Section, tap } from '@/components
 import { TYPE } from '@/lib/fonts';
 import { useTheme } from '@/lib/hooks';
 import { addDays, fmtDate, nyParts, weekdayOf } from '@/lib/nytime';
-import { ASSEMBLY_SCHEDULE, CUSTOM_SCHEDULE, periodTitle, REGULAR_SCHEDULE, sortPeriods, validatePeriods, WEDNESDAY_SCHEDULE, type Period } from '@/lib/schedule';
+import { ASSEMBLY_SCHEDULE, CUSTOM_SCHEDULE, PEP_RALLY_SCHEDULE, periodTitle, REGULAR_SCHEDULE, sortPeriods, validatePeriods, WEDNESDAY_SCHEDULE, type Period } from '@/lib/schedule';
 import { addCustomDay, deleteCustomDay, useStore } from '@/lib/store';
 import { alpha } from '@/lib/themes';
 import { parseDate, parseTime } from '@/lib/timeinput';
@@ -26,6 +26,7 @@ const TEMPLATES: { label: string; periods: Period[] }[] = [
   { label: 'Regular', periods: REGULAR_SCHEDULE },
   { label: 'Wednesday', periods: WEDNESDAY_SCHEDULE },
   { label: 'Assembly', periods: ASSEMBLY_SCHEDULE },
+  { label: 'Pep Rally', periods: PEP_RALLY_SCHEDULE },
   { label: 'Custom', periods: CUSTOM_SCHEDULE },
 ];
 
@@ -33,13 +34,13 @@ const toDraft = (list: Period[]): Draft[] => list.map((p) => ({ period: p.period
 
 export default function ScheduleEdit() {
   const theme = useTheme();
-  const params = useLocalSearchParams<{ id?: string; copy?: string }>();
+  const params = useLocalSearchParams<{ id?: string; copy?: string; date?: string }>();
   const customDays = useStore((s) => s.shared.customDays);
   const editing = params.id ? customDays.find((d) => d.id === params.id) : undefined;
   const source = editing ?? (params.copy ? customDays.find((d) => d.id === params.copy) : undefined);
   const [today] = useState(() => nyParts(Date.now()).date);
 
-  const [date, setDate] = useState(editing?.date ?? nextSchoolDate(today));
+  const [date, setDate] = useState(editing?.date ?? params.date ?? nextSchoolDate(today));
   const [label, setLabel] = useState(source?.label ?? '');
   const [rows, setRows] = useState<Draft[]>(() => toDraft(source?.periods ?? REGULAR_SCHEDULE));
   const [error, setError] = useState<string | null>(null);

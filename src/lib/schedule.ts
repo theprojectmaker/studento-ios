@@ -39,7 +39,7 @@ export interface CustomDay {
   periods: Period[];
 }
 
-export type OverrideType = 'assembly' | 'custom' | 'schedule';
+export type OverrideType = 'assembly' | 'custom' | 'pep' | 'schedule';
 /** A "today only" switch; ignored on any other date. `scheduleId` picks one of the school's bell schedules. */
 export interface Override {
   date: string;
@@ -110,6 +110,19 @@ export const CUSTOM_SCHEDULE: Period[] = [
   { period: '9', label: 'Period 9', start: '14:00', end: '14:33' },
 ];
 
+/** Pep Rally Assembly schedule (from the school's Dec 4, 2026 announcement). Period 9 is the rally in the gym. */
+export const PEP_RALLY_SCHEDULE: Period[] = [
+  { period: '1', label: 'Period 1', start: '08:00', end: '08:32' },
+  { period: '2', label: 'Period 2', start: '08:35', end: '09:07' },
+  { period: '3', label: 'Period 3', start: '09:10', end: '09:42' },
+  { period: '4', label: 'Period 4', start: '09:45', end: '10:25' },
+  { period: '5', label: 'Period 5', start: '10:28', end: '11:08' },
+  { period: '6', label: 'Period 6', start: '11:11', end: '11:51' },
+  { period: '7', label: 'Period 7', start: '11:54', end: '12:34' },
+  { period: '8', label: 'Period 8', start: '12:37', end: '13:09' },
+  { period: '9', label: 'Period 9 · Pep rally', start: '13:12', end: '14:33' },
+];
+
 /** Period ids a student can name, in display order. */
 export const PERIOD_IDS = ['advisory', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 export const SCHOOL_DAY_LIST: SchoolDay[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -138,13 +151,13 @@ export interface DaySchedule {
 /** Which schedule runs on `date`. A dated custom day wins, then today's override, then the weekday. */
 export function scheduleFor(date: string, data: ScheduleData): DaySchedule {
   const weekday = weekdayOf(date);
-  if (data.personal) {
-    const list = weekday === 'Sat' || weekday === 'Sun' ? [] : (data.personal.days[weekday as SchoolDay] ?? []);
-    return { date, weekday, periods: sortPeriods(list), kind: list.length ? data.personal.name || 'My schedule' : 'Weekend', isSchoolDay: list.length > 0 };
-  }
   const dated = data.customDays.find((d) => d.date === date);
   if (dated && dated.periods.length) {
     return { date, weekday, periods: sortPeriods(dated.periods), kind: dated.label || 'Custom day', isSchoolDay: true };
+  }
+  if (data.personal) {
+    const list = weekday === 'Sat' || weekday === 'Sun' ? [] : (data.personal.days[weekday as SchoolDay] ?? []);
+    return { date, weekday, periods: sortPeriods(list), kind: list.length ? data.personal.name || 'My schedule' : 'Weekend', isSchoolDay: list.length > 0 };
   }
   if (weekday === 'Sat' || weekday === 'Sun') {
     return { date, weekday, periods: [], kind: 'Weekend', isSchoolDay: false };
@@ -156,6 +169,7 @@ export function scheduleFor(date: string, data: ScheduleData): DaySchedule {
     if (list.length) return { date, weekday, periods: sortPeriods(list), kind: 'Today', isSchoolDay: true };
   }
   if (ovr?.type === 'assembly') return { date, weekday, periods: ASSEMBLY_SCHEDULE, kind: 'Assembly', isSchoolDay: true };
+  if (ovr?.type === 'pep') return { date, weekday, periods: PEP_RALLY_SCHEDULE, kind: 'Pep Rally', isSchoolDay: true };
   if (ovr?.type === 'custom') return { date, weekday, periods: CUSTOM_SCHEDULE, kind: 'Custom', isSchoolDay: true };
   if (data.bells) {
     const list = data.bells[weekday as SchoolDay] ?? [];

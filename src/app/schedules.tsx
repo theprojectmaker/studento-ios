@@ -44,14 +44,16 @@ export default function Schedules() {
     ...(!school || sets.length <= 1
       ? [
           { key: 'assembly', id: 'assembly' as const, label: 'Assembly', sub: 'Period 3 split around the assembly' },
-          { key: 'custom', id: 'custom' as const, label: 'Custom', sub: 'The saved custom-day bell times' },
         ]
       : []),
+    { key: 'pep', id: 'pep' as const, label: 'Pep Rally', sub: 'Shorter periods, rally in the gym 9th period' },
+    { key: 'custom', id: 'custom' as const, label: 'Custom…', sub: 'Type your own bell times for today' },
   ];
 
   const choose = async (c: Choice) => {
     tap();
     setMsg(null);
+    if (c.key === 'custom') return router.push({ pathname: '/schedule-edit', params: { date: today } });
     await setOverride(c.id, c.pick);
     setMsg({ text: 'Changed for today.', tone: 'ok' });
   };
