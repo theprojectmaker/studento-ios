@@ -11,14 +11,17 @@ export interface SetupStep {
   optional: boolean;
 }
 
+/**
+ * Kept short on purpose: welcome -> school (or the built-in Great Neck North bells) -> classes ->
+ * done. Bell alerts and the optional account are offered on the last screen instead of being
+ * steps of their own; themes live in Settings. ('alerts' | 'theme' | 'account' stay in the type
+ * so older saved steps still clamp safely.)
+ */
 export const SETUP_STEPS: SetupStep[] = [
   { id: 'welcome', title: 'Welcome', optional: false },
   { id: 'school', title: 'Your school', optional: true },
   { id: 'schedule', title: 'Bell schedule', optional: true },
   { id: 'classes', title: 'Your classes', optional: true },
-  { id: 'alerts', title: 'Bell alerts', optional: true },
-  { id: 'theme', title: 'Pick a look', optional: true },
-  { id: 'account', title: 'Save it', optional: true },
   { id: 'done', title: 'All set', optional: false },
 ];
 

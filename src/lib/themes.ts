@@ -9,8 +9,8 @@
  * and, where it fits the theme, one quiet live effect (snow, petals, embers...).
  */
 import { TABLET } from './scale';
-import { MORE_EFFECTS, MORE_THEMES } from './more-themes';
-import { NEW_EFFECTS, NEW_THEMES } from './new-themes';
+import { MORE_THEMES } from './more-themes';
+import { NEW_THEMES } from './new-themes';
 import { THEME_ALIASES } from './theme-aliases';
 import { RAW_THEMES, type RawTheme } from './theme-data';
 import { typeFor, type TypeSpec } from './typefaces';
@@ -112,6 +112,24 @@ const EXTRA: RawTheme[] = [
   // Quiet: soft, low-contrast palettes for a calm screen.
 ];
 
+
+/**
+ * Clean: a small, restrained set made in Dec 2026. System font (plus one serif and one mono),
+ * quiet palettes, one accent each, good contrast in light and dark. Shown first in the picker.
+ */
+const CLEAN: RawTheme[] = [
+  { id: 'clean-paper', name: 'Paper', group: 'Clean', bg: '#f7f5f0', ink: '#1c1b19', accent: '#d9472b', style: 'ink', fonts: 'sans' },
+  { id: 'clean-graphite', name: 'Graphite', group: 'Clean', bg: '#121314', ink: '#f2f2ef', accent: '#ff9f0a', style: 'ink', fonts: 'sans' },
+  { id: 'clean-midnight', name: 'Midnight', group: 'Clean', bg: '#0c1122', ink: '#eef1fb', accent: '#7c93ff', style: 'ink', fonts: 'sans' },
+  { id: 'clean-sage', name: 'Sage', group: 'Clean', bg: '#eef1ea', ink: '#1f2a22', accent: '#3f7d58', style: 'ink', fonts: 'serif' },
+  { id: 'clean-blush', name: 'Blush', group: 'Clean', bg: '#f8eeec', ink: '#3a2326', accent: '#c4566a', style: 'ink', fonts: 'serif' },
+  { id: 'clean-halo', name: 'Halo', group: 'Clean', bg: '#f4f4f6', ink: '#1a1a1e', accent: '#0a84ff', style: 'ring' },
+  { id: 'clean-tide', name: 'Tide', group: 'Clean', bg: '#0e1f29', ink: '#e8f3f5', accent: '#4cc2c4', style: 'ring' },
+  { id: 'clean-swiss', name: 'Swiss', group: 'Clean', bg: '#ffffff', ink: '#111111', accent: '#e5322d', style: 'dial:swiss', dialFace: '#ffffff', dialTick: '#111111', dialInk: '#111111' },
+  { id: 'clean-nightdial', name: 'Night Dial', group: 'Clean', bg: '#111214', ink: '#f2f2ef', accent: '#ff9f0a', style: 'dial:minimal', dialFace: '#1b1c1f', dialTick: '#8a8d93' },
+  { id: 'clean-dune', name: 'Dune', group: 'Clean', bg: '#efe7da', ink: '#2e2418', accent: '#a8642f', style: 'dial:minimal' },
+];
+
 /** One quiet live effect, only where it fits the theme. */
 const EFFECTS: Record<string, Effect> = {
   jade: 'dust',
@@ -164,7 +182,7 @@ function build(r: RawTheme): Theme {
     dialStyle,
     numerals: (x.numerals as Numerals) ?? NUMERALS[dialStyle] ?? 'none',
     font: (x.fonts as HeroFont) ?? (engine === 'ink' ? 'serif' : 'sans'),
-    effect: EFFECTS[x.id] ?? NEW_EFFECTS[x.id] ?? MORE_EFFECTS[x.id] ?? 'none',
+    effect: EFFECTS[x.id] ?? 'none',
     type: typeFor(x.id),
     bg: x.bg,
     ink,
@@ -193,21 +211,17 @@ function build(r: RawTheme): Theme {
  * of each other. Group and name here win over the raw data.
  */
 const PICKER: [group: string, themes: [id: string, name?: string][]][] = [
-  ['Featured', [['liquidglass'], ['departure', 'Train Station']]],
-  ['Split-flap', [['midnight', 'Midnight Board'], ['noirflip', 'Noir'], ['cream', 'Cream'], ['coral', 'Coral'], ['chalkboard', 'Chalkboard']]],
-  ['Analog', [['watch', 'Wristwatch'], ['grandfather', 'Grandfather'], ['swiss', 'Swiss Rail'], ['diver', 'Diver'], ['bauhaus', 'Bauhaus'], ['sector', 'Sector']]],
-  ['Signs & Screens', [['motorway', 'Motorway'], ['neon', 'Neon'], ['dotmatrix', 'Dot Matrix'], ['terminal', 'Terminal'], ['gameboy', 'Handheld'], ['casio', 'Calculator'], ['seven', 'Seven Segment'], ['nixie', 'Nixie Tubes']]],
-  ['Typographic', [['editorial', 'Editorial'], ['mono', 'Mono'], ['sakura', 'Sakura'], ['space', 'Deep Space'], ['bars', 'Bars'], ['mat-kintsugi', 'Kintsugi']]],
-  ['Casino', [['jackpot', 'Jackpot'], ['vegas', 'Vegas Strip'], ['rollers', 'Rollers']]],
-  ['Gilded', [['gatsby', 'Gatsby'], ['ivory', 'Ivory Ballroom'], ['jade', 'Jade'], ['rosechampagne', 'Rose Champagne']]],
-  ['Clever Clocks', [['x-binary-lamps'], ['x-pixel-8bit'], ['x-seg-neon'], ['x-fill-hourglass'], ['x-word-sentence'], ['x-dots-spiral'], ['x-sculpt-extrude'], ['x-count-dice'], ['x-count-tally'], ['x-radial-orbit'], ['x-tiles-scrabble']]],
-  ['Objects', MORE_THEMES.map((t): [string] => [t.id])],
+  ['Clean', CLEAN.map((t): [string] => [t.id])],
+  ['Boards', [['departure', 'Train Station'], ['midnight', 'Midnight Board'], ['chalkboard', 'Chalkboard'], ['casio', 'Calculator']]],
+  ['Clocks', [['watch', 'Wristwatch'], ['grandfather', 'Grandfather']]],
+  ['Type', [['editorial', 'Editorial'], ['mono', 'Mono'], ['sakura', 'Sakura'], ['space', 'Deep Space'], ['mat-kintsugi', 'Kintsugi']]],
+  ['Gilded', [['gatsby', 'Gatsby'], ['ivory', 'Ivory Ballroom'], ['rollers', 'Rollers']]],
 ];
 const PLACE = new Map(PICKER.flatMap(([group, list]) => list.map(([id, name]) => [id, { group, name }] as const)));
 const BETA_IDS = ['racetrack', 'racetrack-day'];
 const KEEP = new Set([...PLACE.keys(), ...BETA_IDS]);
 /** Every theme the app still ships (the picker plus beta themes). */
-export const ALL_THEMES: Theme[] = [...NEW_THEMES, ...MORE_THEMES, ...EXTRA, ...RAW_THEMES]
+export const ALL_THEMES: Theme[] = [...CLEAN, ...EXTRA, ...RAW_THEMES]
   .filter((r) => KEEP.has(r.id))
   .map((r) => ({ ...r, name: PLACE.get(r.id)?.name ?? r.name, group: PLACE.get(r.id)?.group ?? r.group }))
   .map(build);
@@ -230,9 +244,28 @@ export function pickerThemes(unlocks: string[]): Theme[] {
 }
 export const DEFAULT_THEME = 'departure';
 
+/** Raw data of every id ever shipped, used only to map removed themes to the closest kept one. */
+const RETIRED = new Map([...NEW_THEMES, ...MORE_THEMES, ...EXTRA, ...RAW_THEMES].map((r) => [r.id, r]));
+
 /** Theme ids removed since a build shipped them resolve to their closest survivor. */
 export function canonicalThemeId(id: string): string {
-  return byId.has(id) ? id : (THEME_ALIASES[id] ?? DEFAULT_THEME);
+  if (byId.has(id)) return id;
+  const alias = THEME_ALIASES[id];
+  if (alias && byId.has(alias)) return alias;
+  const r = RETIRED.get(id) ?? (alias ? RETIRED.get(alias) : undefined);
+  if (!r) return DEFAULT_THEME;
+  const style = r.style || 'flap';
+  const light = luminance(r.bg) > 0.5;
+  if (style.startsWith('reel')) return 'rollers';
+  if (style === 'deco') return light ? 'ivory' : 'gatsby';
+  if (style === 'flap' || style === 'tape') return light ? 'clean-paper' : DEFAULT_THEME;
+  if (style.startsWith('x:') || style.startsWith('y:') || style === 'race') return light ? 'clean-paper' : 'clean-graphite';
+  if (style.startsWith('dial')) return light ? 'clean-swiss' : 'clean-nightdial';
+  if (style === 'ring') return light ? 'clean-halo' : 'clean-tide';
+  if (style === 'lcd' || style === 'seven') return 'casio';
+  if (style === 'nixie') return 'clean-dune';
+  if (style === 'led' || style === 'dots') return 'clean-graphite';
+  return light ? 'clean-paper' : 'clean-graphite';
 }
 
 /** Any id ever shipped still resolves (removed ones via theme-aliases.ts); unknown ids fall back to Train Station. */

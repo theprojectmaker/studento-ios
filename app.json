@@ -2,7 +2,7 @@
   "expo": {
     "name": "Studento",
     "slug": "studento",
-    "version": "1.2.3",
+    "version": "1.2.4",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "studento",
@@ -117,24 +117,8 @@
         [
           "./assets/icons/TrainStation.png",
           "./assets/icons/Midnight.png",
-          "./assets/icons/Sunset.png",
-          "./assets/icons/Ocean.png",
-          "./assets/icons/Forest.png",
-          "./assets/icons/Jackpot.png",
-          "./assets/icons/VegasStrip.png",
-          "./assets/icons/MonteCarlo.png",
           "./assets/icons/Gatsby.png",
-          "./assets/icons/Champagne.png",
-          "./assets/icons/Emerald.png",
-          "./assets/icons/Ivory.png",
-          "./assets/icons/Paper.png",
-          "./assets/icons/PastelPink.png",
-          "./assets/icons/PastelMint.png",
-          "./assets/icons/PastelLavender.png",
-          "./assets/icons/Graphite.png",
-          "./assets/icons/Neon.png",
-          "./assets/icons/RoseGold.png",
-          "./assets/icons/Lava.png"
+          "./assets/icons/Ivory.png"
         ]
       ],
       "expo-secure-store",

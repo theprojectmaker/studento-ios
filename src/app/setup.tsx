@@ -1,6 +1,7 @@
 /**
- * First-launch setup: a short wizard with a progress bar and Back / Next / Skip on every
- * optional step. The current step is saved, so killing the app mid-way resumes here, and
+ * First-launch setup: three short screens (welcome, school, classes) and a finish screen that
+ * offers bell alerts and an optional, end-to-end encrypted account. Nothing needs the internet
+ * except searching the shared school list; skipping uses the built-in Great Neck North bells. The current step is saved, so killing the app mid-way resumes here, and
  * Settings > "Run setup again" starts it over. Plain fades only, no springs.
  */
 import { router } from 'expo-router';
@@ -16,14 +17,12 @@ import { signIn, signUp } from '@/lib/account';
 import type { BellSet } from '@/lib/api';
 import { TYPE } from '@/lib/fonts';
 import { useTheme } from '@/lib/hooks';
-import { getPermission, requestPermission, rescheduleAlerts } from '@/lib/notify';
+import { requestPermission, rescheduleAlerts } from '@/lib/notify';
 import { clampStep, nextStep, prevStep, SETUP_STEPS, visibleSteps } from '@/lib/setupFlow';
 import { setPref, useStore } from '@/lib/store';
-import { alpha, readableOn, canonicalThemeId, themeById, type Theme } from '@/lib/themes';
+import { alpha, readableOn, type Theme } from '@/lib/themes';
 import { fontStyle } from '@/lib/typefaces';
 import { sz } from '@/lib/scale';
-
-const THEME_PICKS = ['departure', 'jackpot', 'gatsby', 'arctic'];
 
 export default function Setup() {
   const theme = useTheme();
@@ -41,6 +40,7 @@ export default function Setup() {
   const shownIndex = shown.findIndex((s) => s.id === def.id);
   const [schedules, setSchedules] = useState<BellSet[]>([]);
   const cachedSchedules = useStore((s) => s.schoolSchedules);
+  const [showAccount, setShowAccount] = useState(false);
 
   const go = (n: number) => {
     tap();
@@ -72,8 +72,9 @@ export default function Setup() {
             {def.id === 'welcome' ? <WelcomeStep theme={theme} width={maxW - 40} /> : null}
 
             {def.id === 'school' ? (
-              <StepText theme={theme} title="What school do you go to?" sub="Pick your school's bell times from the shared list, or add your school.">
+              <StepText theme={theme} title="What school do you go to?" sub="Search for your school's bell times. Only bell times are shared; your classes stay on your phone.">
                 {school ? <Note tone="ok">{`Picked: ${school.name}. Choose another below, or tap Next.`}</Note> : null}
+                {!school ? <Choice theme={theme} title="Great Neck North" sub="Built in, works offline. Tap to use it and go on." onPress={next} recommended /> : null}
                 <SchoolSearch
                   onPicked={(s, list) => {
                     setSchedules(list);
@@ -96,24 +97,17 @@ export default function Setup() {
             {def.id === 'classes' ? (
               <StepText theme={theme} title="Your classes" sub="So the clock shows “Biology” instead of “Period 3”. Skip and it just shows period numbers.">
                 {personal ? <Note tone="ok">{`Got it: ${personal.name}. You can change it in Settings.`}</Note> : null}
-                <Choice theme={theme} title="Scan a photo of my schedule" sub={account ? 'The reader fills in your classes and rooms; you check each row.' : 'Sign in on the last step for the best reader, or Studento reads it on your phone.'} onPress={() => router.push({ pathname: '/setup-schedule', params: { mode: 'scan' } })} recommended />
+                <Choice theme={theme} title="Scan a photo of my schedule" sub="Fills in your classes and rooms; you check each row." onPress={() => router.push({ pathname: '/setup-schedule', params: { mode: 'scan' } })} recommended />
                 <Choice theme={theme} title="Type them in" sub="Like “1 Math 204, 2 English 112”." onPress={() => router.push({ pathname: '/setup-schedule', params: { mode: 'type' } })} />
               </StepText>
             ) : null}
 
-            {def.id === 'alerts' ? <AlertsStep theme={theme} onDone={next} /> : null}
-
-            {def.id === 'theme' ? (
-              <StepText theme={theme} title="Pick a look" sub="Every look lives under Themes. Start with one of these.">
-                <ThemeGrid current={canonicalThemeId(prefs.theme)} width={maxW - 40} />
-              </StepText>
-            ) : null}
-
-            {def.id === 'account' ? <AccountStep theme={theme} signedIn={!!account} username={account?.user.username} onDone={next} /> : null}
-
             {def.id === 'done' ? (
-              <StepText theme={theme} title="All set" sub={`${school ? school.name : 'Built-in schedule'}${bellSet ? ` · ${bellSet.name}` : ''}${personal ? ` · ${personal.name}` : ' · period numbers'}${account ? ` · saved to ${account.user.username}` : ''}`}>
-                <Note>Everything here can be changed in Settings. Long-press the Home Screen to add the Studento widget.</Note>
+              <StepText theme={theme} title="All set" sub={`${school ? school.name : 'Great Neck North (built in)'}${bellSet ? ` · ${bellSet.name}` : ''}${personal ? ` · ${personal.name}` : ' · period numbers'}${account ? ` · backed up to ${account.user.username}` : ''}`}>
+                <Note>Your schedule lives on this phone and works offline. Change anything later in Settings.</Note>
+                <QuickAlerts />
+                {!account && !showAccount ? <Choice theme={theme} title="Back up to an account (optional)" sub="Username and password only. Your schedule is encrypted on this phone first, so Studento's server can't read it." onPress={() => setShowAccount(true)} /> : null}
+                {showAccount ? <AccountStep theme={theme} signedIn={!!account} username={account?.user.username} onDone={() => setShowAccount(false)} /> : null}
               </StepText>
             ) : null}
           </Animated.View>
@@ -196,75 +190,28 @@ function WelcomeStep({ theme, width }: { theme: Theme; width: number }) {
   );
 }
 
-function ThemeGrid({ current, width }: { current: string; width: number }) {
-  const w = (width - 12) / 2;
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {THEME_PICKS.map((id) => {
-        const t = themeById(id);
-        const on = current === id;
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`${t.name} theme`}
-            onPress={() => {
-              tap();
-              setPref('theme', id);
-            }}
-            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-          >
-            <View style={{ width: w, height: w * 0.9, borderRadius: 20, overflow: 'hidden', backgroundColor: t.bg, borderWidth: on ? 3 : 1, borderColor: on ? t.accent : alpha(t.ink, 0.12), padding: 10, justifyContent: 'space-between' }}>
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                <Board text="21:33" theme={t} width={w - 24} maxSize={t.engine === 'dial' ? w * 0.13 : w * 0.19} remaining={0.6} secondsLeft={21 * 60 + 33} motion={false} />
-              </View>
-              <Text style={{ ...fontStyle(t.type.title, '600'), fontSize: sz(14), color: t.ink }} numberOfLines={1}>
-                {on ? `✓ ${t.name}` : t.name}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function AlertsStep({ theme, onDone }: { theme: Theme; onDone: () => void }) {
+/** One-tap bell alerts on the finish screen (they are scheduled on the phone and work offline). */
+function QuickAlerts() {
+  const alertsOn = useStore((s) => s.prefs.alerts);
   const [state, setState] = useState<'ask' | 'on' | 'off'>('ask');
-  const turnOn = async () => {
-    tap();
-    const p = await requestPermission();
-    setPref('alertsAsked', true);
-    if (p === 'granted') {
-      setPref('alerts', true);
-      void rescheduleAlerts();
-      setState('on');
-    } else setState('off');
-  };
+  if (state === 'on') return <Note tone="ok">Bell alerts are on.</Note>;
+  if (state === 'off') return <Note>Alerts are off. Turn them on later in Settings &gt; Alerts.</Note>;
   return (
-    <StepText theme={theme} title="Bell alerts" sub="A quiet notification 3 minutes into each class and 5 minutes before the bell. Nothing else, ever. They are set on your phone and work offline.">
-      {state === 'on' ? <Note tone="ok">Alerts are on. You can change them in Settings.</Note> : null}
-      {state === 'off' ? <Note>No problem. Turn them on later in Settings &gt; Alerts.</Note> : null}
-      <View style={{ gap: 10 }}>
-        {state === 'ask' ? (
-          <>
-            <Button title="Turn on bell alerts" onPress={() => void turnOn()} />
-            <Button
-              title="Not now"
-              kind="plain"
-              onPress={() => {
-                tap();
-                void getPermission().then(() => setPref('alertsAsked', true));
-                onDone();
-              }}
-            />
-          </>
-        ) : (
-          <Button title="Next" onPress={onDone} />
-        )}
-      </View>
-    </StepText>
+    <Button
+      title={alertsOn ? 'Allow bell alerts' : 'Turn on bell alerts'}
+      kind="plain"
+      onPress={() => {
+        tap();
+        void requestPermission().then((p) => {
+          setPref('alertsAsked', true);
+          if (p === 'granted') {
+            setPref('alerts', true);
+            void rescheduleAlerts();
+            setState('on');
+          } else setState('off');
+        });
+      }}
+    />
   );
 }
 
@@ -288,10 +235,10 @@ function AccountStep({ theme, signedIn, username, onDone }: { theme: Theme; sign
     try {
       if (mode === 'new') {
         const r = await signUp(name, p1);
-        setOk(r.owner ? "Account created. You're the first account, so you're the owner." : 'Account created. Your schedule and settings now save to it.');
+        setOk(r.owner ? "Account created. You're the first account, so you're the owner." : 'Account created. Your schedule is backed up, encrypted.');
       } else {
         await signIn(name, p1);
-        setOk('Signed in. Your schedule and settings are restored.');
+        setOk('Signed in. Your encrypted backup is restored.');
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Something went wrong.');
@@ -302,13 +249,11 @@ function AccountStep({ theme, signedIn, username, onDone }: { theme: Theme; sign
 
   if (signedIn || ok) {
     return (
-      <StepText theme={theme} title="Saved" sub={ok ?? `Signed in as ${username}. Your schedule and settings save to your account.`}>
-        <Button title="Next" onPress={onDone} />
-      </StepText>
+      <Note tone="ok">{ok ?? `Signed in as ${username}. Your schedule is backed up, encrypted.`}</Note>
     );
   }
   return (
-    <StepText theme={theme} title="Save your schedule across devices" sub="Optional. An account is just a username and a password; it keeps your classes, school and settings, and turns on the schedule reader.">
+    <StepText theme={theme} title="Back up your schedule" sub="Optional. Just a username and password. Your classes are encrypted on this phone with your password before upload, so nobody at Studento (or your school) can read them. Forget the password and the backup can't be recovered, but this phone keeps working.">
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {(['new', 'in'] as const).map((m) => (
           <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: mode === m }} onPress={() => setMode(m)} style={{ flex: 1, paddingVertical: 10, borderRadius: 999, alignItems: 'center', backgroundColor: mode === m ? theme.accent : alpha(theme.ink, 0.08) }}>
@@ -326,7 +271,7 @@ function AccountStep({ theme, signedIn, username, onDone }: { theme: Theme; sign
       </View>
       {err ? <Note tone="error">{err}</Note> : null}
       <Button title={busy ? 'One moment…' : mode === 'new' ? 'Create account' : 'Sign in'} onPress={() => void submit()} disabled={busy} />
-      <Button title="Skip for now" kind="plain" onPress={onDone} />
+      <Button title="Not now" kind="plain" onPress={onDone} />
       <Text style={{ ...TYPE.regular, fontSize: sz(12), color: theme.muted, textAlign: 'center' }}>We never ask for your name, email or phone. Delete the account anytime in Settings.</Text>
     </StepText>
   );

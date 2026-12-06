@@ -4,7 +4,7 @@
  * so it is loaded lazily inside try/catch and everything quietly reports
  * "not supported" instead of crashing.
  *
- * The default icon is "Studento" (id null). The other 20 are listed in app.json
+ * The default icon is "Studento" (id null). The other 4 are listed in app.json
  * under the expo-alternate-app-icons plugin with the same names (PascalCase).
  */
 import Constants, { ExecutionEnvironment } from 'expo-constants';
@@ -22,24 +22,8 @@ export const APP_ICONS: AppIconChoice[] = [
   { id: null, label: 'Studento', image: require('../../assets/icon-thumbs/StudentoNavy.png') },
   { id: 'TrainStation', label: 'Train Station', image: require('../../assets/icon-thumbs/TrainStation.png') },
   { id: 'Midnight', label: 'Midnight', image: require('../../assets/icon-thumbs/Midnight.png') },
-  { id: 'Sunset', label: 'Sunset', image: require('../../assets/icon-thumbs/Sunset.png') },
-  { id: 'Ocean', label: 'Ocean', image: require('../../assets/icon-thumbs/Ocean.png') },
-  { id: 'Forest', label: 'Forest', image: require('../../assets/icon-thumbs/Forest.png') },
-  { id: 'Jackpot', label: 'Jackpot', image: require('../../assets/icon-thumbs/Jackpot.png') },
-  { id: 'VegasStrip', label: 'Vegas Strip', image: require('../../assets/icon-thumbs/VegasStrip.png') },
-  { id: 'MonteCarlo', label: 'Monte Carlo', image: require('../../assets/icon-thumbs/MonteCarlo.png') },
   { id: 'Gatsby', label: 'Gatsby', image: require('../../assets/icon-thumbs/Gatsby.png') },
-  { id: 'Champagne', label: 'Champagne', image: require('../../assets/icon-thumbs/Champagne.png') },
-  { id: 'Emerald', label: 'Gilded Emerald', image: require('../../assets/icon-thumbs/Emerald.png') },
   { id: 'Ivory', label: 'Ivory', image: require('../../assets/icon-thumbs/Ivory.png') },
-  { id: 'Paper', label: 'Paper', image: require('../../assets/icon-thumbs/Paper.png') },
-  { id: 'PastelPink', label: 'Pastel Pink', image: require('../../assets/icon-thumbs/PastelPink.png') },
-  { id: 'PastelMint', label: 'Pastel Mint', image: require('../../assets/icon-thumbs/PastelMint.png') },
-  { id: 'PastelLavender', label: 'Pastel Lavender', image: require('../../assets/icon-thumbs/PastelLavender.png') },
-  { id: 'Graphite', label: 'Graphite', image: require('../../assets/icon-thumbs/Graphite.png') },
-  { id: 'Neon', label: 'Neon', image: require('../../assets/icon-thumbs/Neon.png') },
-  { id: 'RoseGold', label: 'Rose Gold', image: require('../../assets/icon-thumbs/RoseGold.png') },
-  { id: 'Lava', label: 'Lava', image: require('../../assets/icon-thumbs/Lava.png') },
 ];
 
 type IconsLib = typeof import('expo-alternate-app-icons');

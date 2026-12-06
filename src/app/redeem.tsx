@@ -51,7 +51,7 @@ export default function Redeem() {
       }
       return;
     }
-    if (!isShareCode(code)) return setMsg({ text: 'That code did not work. Schedule codes are 6 letters and numbers.', tone: 'error' });
+    if (!isShareCode(code)) return setMsg({ text: 'That code did not work. Schedule codes look like ABC234-DEFGHJKLMN.', tone: 'error' });
     setBusy(true);
     try {
       setFound(await fetchShared(code));
@@ -76,7 +76,7 @@ export default function Redeem() {
     try {
       const r = await api.shareSchedule(currentSchedule());
       setMine(r);
-      if (Platform.OS !== 'web') void Share.share({ message: `My Studento schedule code: ${r.code}\nOpen Studento > Settings > Redeem a code.` }).catch(() => {});
+      if (Platform.OS !== 'web') void Share.share({ message: `My Studento schedule code: ${r.code}\nOpen Studento > Settings > Redeem a code. (The code is the key: only people you send it to can read it.)` }).catch(() => {});
     } catch (e) {
       setMsg({ text: e instanceof Error ? e.message : "Couldn't make a code.", tone: 'error' });
     } finally {
@@ -108,11 +108,11 @@ export default function Redeem() {
 
         {msg ? <Note tone={msg.tone}>{msg.text}</Note> : null}
 
-        <Section title="Share my schedule" footer="Anyone with the code can load your schedule and class names for 30 days. No account needed.">
+        <Section title="Share my schedule" footer="Anyone you give the code to can load your schedule and class names for 30 days. It's end-to-end encrypted: the second half of the code is the key, and Studento's server never sees it. No account needed.">
           <View style={{ padding: 14, gap: 10 }}>
             {mine ? (
               <View style={{ alignItems: 'center', gap: 4, paddingVertical: 6 }}>
-                <Text selectable style={{ ...TYPE.heavy, fontSize: sz(36), letterSpacing: 6, color: theme.ink, fontVariant: ['tabular-nums'] }}>
+                <Text selectable style={{ ...TYPE.heavy, fontSize: sz(mine.code.length > 8 ? 22 : 36), letterSpacing: mine.code.length > 8 ? 2 : 6, color: theme.ink, fontVariant: ['tabular-nums'] }}>
                   {mine.code}
                 </Text>
                 <Text style={{ ...TYPE.regular, fontSize: sz(13), color: theme.muted }}>{`Works until ${new Date(mine.expiresAt).toLocaleDateString()}`}</Text>

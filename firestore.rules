@@ -42,7 +42,10 @@ service cloud.firestore {
       allow create: if signedIn() && me() == uid && flagOn('signup')
         && request.resource.data.admin == false
         && request.resource.data.keys().hasOnly(['username', 'num', 'admin', 'data', 'updatedAt']);
-      allow update: if signedIn() && me() == uid && onlyChanges(['data', 'updatedAt']);
+      // data is an end-to-end encrypted backup {v: 2, box, wrap} sealed on the phone; plaintext is refused.
+      allow update: if signedIn() && me() == uid && onlyChanges(['data', 'updatedAt'])
+        && request.resource.data.data is map && request.resource.data.data.get('v', 0) == 2
+        && request.resource.data.data.keys().hasOnly(['v', 'box', 'wrap']);
       allow delete: if signedIn() && me() == uid;
     }
 
@@ -85,6 +88,8 @@ service cloud.firestore {
       allow get: if true;
       allow create: if flagOn('sharing') && code.matches('^[A-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['data', 'createdAt', 'expiresAt'])
+        && request.resource.data.data is map && request.resource.data.data.keys().hasOnly(['enc'])
+        && request.resource.data.data.enc is string
         && request.resource.data.expiresAt <= request.time.toMillis() + 31 * 86400000;
     }
 

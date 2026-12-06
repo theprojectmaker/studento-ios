@@ -2,9 +2,12 @@
  * Redeem codes. Two kinds:
  *  - promo codes that unlock a beta feature (checked here, stored as hashes so the public repo
  *    does not spell them out), and
- *  - 6-character schedule share codes made on another device (checked on the server).
+ *  - schedule share codes made on another device: "ABCDEF-GHJKLMNPQR". The first 6 characters
+ *    find the box on the server; the rest is the key that opens it, and never reaches the server.
+ *    (Old plain 6-character codes still load until they expire.)
  */
 import * as api from './api';
+import { SHARE_CODE_RE } from './vault';
 import { getState, setClassInfo, setPersonal, setPref, setSchool } from './store';
 
 function hash(code: string): string {
@@ -43,7 +46,7 @@ export function redeemPromo(raw: string): Unlock | null {
 }
 
 export function isShareCode(raw: string): boolean {
-  return /^[A-HJ-NP-Z2-9]{6}$/.test(normalize(raw));
+  return SHARE_CODE_RE.test(normalize(raw).replace(/-/g, ''));
 }
 
 /** What a schedule share code carries. */

@@ -452,3 +452,9 @@ export function useClasses(): { ids: string[]; names: Record<string, string> } {
   }
   return { ids, names };
 }
+
+/** Replace class names/details/custom days in one go (restoring an encrypted account backup). */
+export async function restoreShared(p: Partial<Pick<Shared, 'classNames' | 'classDetails' | 'customDays'>>) {
+  set({ shared: { ...state.shared, ...p } });
+  await persist();
+}

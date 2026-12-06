@@ -43,6 +43,7 @@ import {
 import { decryptWith, encryptFor, isEncrypted, LOCKED_TEXT, myKeys, myPublicKey } from './beam-crypto';
 import { preview, RICH } from './beam-msg';
 import { currentUser, emailFor, fbAuth, fbDb, SCRIPT_URL } from './fb';
+import { newShareSecret, type VaultBlob, openShare, sealShare, splitShareCode } from './vault';
 import type { Period, SchoolDay } from './schedule';
 
 /** Only used as the https base URL for the bundled call page now. */
@@ -175,12 +176,12 @@ async function requireFlag(k: keyof ServerConfig, msg: string) {
 }
 
 /* ---------------- accounts ---------------- */
-type AuthReply = { token: string; user: AccountUser; data: { data: AccountData; updatedAt: number } | null; owner?: boolean };
+type AuthReply = { token: string; user: AccountUser; data: { data: AccountData | VaultBlob; updatedAt: number } | null; owner?: boolean };
 interface UserDoc {
   username: string;
   num: number;
   admin?: boolean;
-  data?: AccountData | null;
+  data?: AccountData | VaultBlob | null;
   updatedAt?: number;
 }
 const toUser = (d: UserDoc): AccountUser => ({ id: d.num, username: d.username, admin: !!d.admin });
@@ -254,7 +255,8 @@ export const me = (_t: string) =>
     return { user: toUser(d), data: toData(d) };
   });
 
-export const putData = (_t: string, data: AccountData) =>
+/** Saves the account backup. Callers pass an end-to-end sealed VaultBlob (see vault.ts), never plaintext. */
+export const putData = (_t: string, data: AccountData | VaultBlob) =>
   wrap(async () => {
     const u = await me_();
     const text = JSON.stringify(data);
@@ -342,6 +344,17 @@ export const addSchool = (_t: string, name: string) =>
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+/**
+ * Published bell schedules are public, so they carry bell times only: a label that could be a
+ * student's class name ("AP Bio", "Mr. Lee") becomes "Period 3". Room and teacher are never sent.
+ */
+const GENERIC = /^(period\s*\w{1,3}|lunch(\s*[a-d])?|homeroom|advisory|break|recess|assembly|study hall|free|activity|passing|zero period|flex|tutorial|x block|[a-h] block)$/i;
+function publicLabel(period: string, raw: string): string {
+  const l = raw.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (l && GENERIC.test(l)) return l;
+  if (GENERIC.test(period)) return period[0].toUpperCase() + period.slice(1);
+  return `Period ${period}`;
+}
 function cleanDays(days: Record<SchoolDay, Period[]>): Record<SchoolDay, Period[]> {
   const out = {} as Record<SchoolDay, Period[]>;
   let any = false;
@@ -350,7 +363,7 @@ function cleanDays(days: Record<SchoolDay, Period[]>): Record<SchoolDay, Period[
     if (list.length > 16) throw new ApiError(`${d}: at most 16 periods`, 400);
     const rows = list.map((p, i) => {
       const period = String(p?.period ?? '').trim().toLowerCase().slice(0, 12);
-      const label = String(p?.label ?? '').trim().slice(0, 40) || (/^\d+$/.test(period) ? `Period ${period}` : period);
+      const label = publicLabel(period, String(p?.label ?? ''));
       const start = String(p?.start ?? '');
       const end = String(p?.end ?? '');
       if (!period) throw new ApiError(`${d}: row ${i + 1} needs a period id`, 400);
@@ -467,28 +480,30 @@ const SHARE_DAYS = 30;
 export const shareSchedule = (data: unknown) =>
   wrap(async () => {
     if (!data || typeof data !== 'object') throw new ApiError('Nothing to share.', 400);
-    const text = JSON.stringify(data);
-    if (text.length > 64 * 1024) throw new ApiError('That schedule is too big to share.', 413);
+    if (JSON.stringify(data).length > 48 * 1024) throw new ApiError('That schedule is too big to share.', 413);
     const now = Date.now();
     const expiresAt = now + SHARE_DAYS * 86400_000;
+    // End-to-end: the schedule is sealed with the secret half of the code, which never reaches the server.
+    const secret = newShareSecret();
     for (let tries = 0; tries < 5; tries++) {
       const b = new Uint8Array(6);
       for (let i = 0; i < 6; i++) b[i] = Math.floor(Math.random() * 256);
       const code = [...b].map((x) => SHARE_ALPHABET[x % SHARE_ALPHABET.length]).join('');
       // Rules only allow creating a code that doesn't exist yet, so a clash fails and we try again.
       try {
-        await setDoc(doc(fbDb(), 'shares', code), { data: JSON.parse(text), createdAt: now, expiresAt });
-        return { code, expiresAt };
+        await setDoc(doc(fbDb(), 'shares', code), { data: sealShare(data, code, secret), createdAt: now, expiresAt });
+        return { code: `${code}-${secret}`, expiresAt };
       } catch {}
     }
     throw new ApiError('Could not make a code. Try again.', 500);
   });
 export const getSharedSchedule = (code: string) =>
   wrap(async () => {
-    const s = await getDoc(doc(fbDb(), 'shares', code.trim().toUpperCase()));
+    const { id, secret } = splitShareCode(code);
+    const s = await getDoc(doc(fbDb(), 'shares', id));
     const d = s.data();
     if (!d || d.expiresAt < Date.now()) throw new ApiError('That code did not work. Check it, or ask for a new one.', 404);
-    return { data: d.data as unknown, expiresAt: d.expiresAt as number };
+    return { data: openShare(d.data, id, secret), expiresAt: d.expiresAt as number };
   });
 
 /* ---------------- messages ---------------- */

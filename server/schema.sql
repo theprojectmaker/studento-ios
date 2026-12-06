@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS tokens (
   last_used INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
--- One JSON blob per user: personal schedule, class names, prefs subset, chosen school/schedule.
+-- One blob per user. Since the encrypted-backup change this is ciphertext only: {"v":2,"box":...,"wrap":...}
+-- sealed on the phone (the API refuses anything else); updated_at is the version. Older rows may still
+-- hold plaintext until that user next signs in; see the cleanup note in the release report.
 CREATE TABLE IF NOT EXISTS user_data (
   user_id INTEGER PRIMARY KEY,
   data TEXT NOT NULL,
@@ -64,7 +66,7 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE INDEX IF NOT EXISTS reports_status ON reports(status);
 
--- Schedule share codes (6 chars, 30 days). Also created on first use by the API.
+-- Schedule share codes (6 chars, 30 days). data is ciphertext {"enc":...}; the key is in the code, never sent.
 CREATE TABLE IF NOT EXISTS share_codes (code TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
 -- Beta messaging between signed-in users, plus blocks. Also created on first use by the API.
 CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, read_at INTEGER);

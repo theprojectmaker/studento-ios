@@ -124,7 +124,7 @@ export default function Account() {
           />
         </Section>
         {msg ? <Note tone={msg.tone}>{msg.text}</Note> : null}
-        <Section title="Delete account" footer="Removes your username and everything saved to the account. This device keeps its own copy of your schedule.">
+        <Section title="Delete account" footer="Removes your username and your encrypted backup. This device keeps its own copy of your schedule.">
           <View style={{ padding: 12, gap: 10 }}>
             <Field value={delPassword} onChangeText={setDelPassword} placeholder="Your password" secureTextEntry autoCapitalize="none" accessibilityLabel="Password to delete the account" />
             <Button title="Delete my account" kind="danger" disabled={busy || delPassword.length < 8} onPress={confirmDelete} />

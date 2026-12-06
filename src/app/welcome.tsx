@@ -71,7 +71,7 @@ export default function Welcome() {
       />
 
       <Text style={{ ...TYPE.regular, fontSize: sz(13), color: theme.muted, textAlign: 'center', paddingHorizontal: 12 }}>
-        {account ? `Saved to your account (${account.user.username}).` : 'Everything stays on this phone. Create an account in Settings to keep it across devices.'}
+        {account ? `Backed up to ${account.user.username}, encrypted on this phone first.` : 'Everything stays on this phone. Create an account in Settings for an encrypted backup.'}
       </Text>
     </Screen>
   );
