@@ -318,87 +318,74 @@ export function DayWidget(props: BellProps, env: WidgetEnvironment) {
  */
 export function BellActivity(props: BellProps, env: LiveActivityEnvironment) {
   'widget';
+  // Premium banner, Dec 2026: one calm card. Small caps label on top, the class on the left and
+  // a big rounded countdown on the right, a hairline progress bar, then what's next in small type.
+  // Ticking numbers use solid colors: iOS freezes timers drawn with a gradient.
   const range = { lower: new Date(props.start), upper: new Date(props.end) };
-  const design = (props.design || 'rounded') as 'default' | 'rounded' | 'serif' | 'monospaced';
   const stale = env.isStale === true;
-  const symbol = props.mode === 'class' ? 'book.fill' : props.mode === 'passing' ? 'figure.walk' : props.mode === 'before' ? 'sun.max.fill' : 'moon.stars.fill';
-
-  const total = Math.max(1, props.end - props.start);
-  const left = Math.min(1, Math.max(0, (props.end - Date.now()) / total));
-  const message = stale
-    ? 'Bell rang'
-    : props.mode === 'passing'
-      ? left > 0.5
-        ? 'On the move'
-        : 'Get to class'
-      : props.mode === 'before'
-        ? 'School starts soon'
-        : left > 0.85
-          ? 'Just started'
-          : left > 0.6
-            ? 'Settling in'
-            : left > 0.4
-              ? 'Halfway there'
-              : left > 0.15
-                ? 'Home stretch'
-                : 'Almost done';
-
-  // After the bell (no push server to move it on) it shows the time of day, still ticking.
+  const symbol = props.mode === 'class' ? 'book.closed.fill' : props.mode === 'passing' ? 'figure.walk' : props.mode === 'before' ? 'sunrise.fill' : 'moon.stars.fill';
+  const kind = stale ? 'BELL RANG' : props.mode === 'class' ? (props.short || 'CLASS').toUpperCase() : props.mode === 'passing' ? 'PASSING' : props.mode === 'before' ? 'BEFORE SCHOOL' : 'TODAY';
   const midnight = new Date(props.start || props.end || 0);
   midnight.setHours(0, 0, 0, 0);
   const dayRange = { lower: midnight, upper: new Date(midnight.getTime() + 86400000) };
-  const timer = (size: number, color: string) =>
+  const timer = (size: number, color: string, weight: 'semibold' | 'medium' = 'semibold') =>
     stale ? (
-      <Text timerInterval={dayRange} modifiers={[font({ size, weight: 'semibold', design }), monospacedDigit(), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.5)]} />
+      <Text timerInterval={dayRange} modifiers={[font({ size, weight, design: 'rounded' }), monospacedDigit(), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.5)]} />
     ) : (
-      <Text timerInterval={range} countsDown modifiers={[font({ size, weight: 'semibold', design }), monospacedDigit(), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.5)]} />
+      <Text timerInterval={range} countsDown modifiers={[font({ size, weight, design: 'rounded' }), monospacedDigit(), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.5)]} />
     );
-  // The bar alone: its built-in time label is hidden (and cropped off, in case it still draws).
-  const bar = stale ? null : <ProgressView timerInterval={range} countsDown modifiers={[tint(props.accent), progressViewStyle('linear'), labelsHidden(), frame({ height: 6, alignment: 'top' }), clipped()]} />;
-  const nextText = (props.next || props.ends || props.day).replace(/^Next: /, '');
+  const bar = stale ? null : <ProgressView timerInterval={range} countsDown modifiers={[tint(props.accent), progressViewStyle('linear'), labelsHidden(), frame({ height: 4, alignment: 'top' }), clipShape('capsule'), clipped()]} />;
+  const nextText = (props.next || props.day).replace(/^Next: /, '');
+  const chip = (ink: string) => (
+    <HStack spacing={5}>
+      <Image systemName={symbol as never} size={11} color={props.accent} />
+      <Text modifiers={[font({ size: 11, weight: 'semibold' }), kerning(1.2), foregroundStyle(ink), lineLimit(1)]}>{kind}</Text>
+    </HStack>
+  );
 
   return {
     banner: (
-      <VStack alignment="leading" spacing={10} modifiers={[padding({ horizontal: 16, vertical: 14 }), activityBackgroundTint(props.bg)]}>
-        <HStack spacing={6}>
-          <Image systemName={symbol as never} size={15} color={props.accent} />
-          <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.7)]}>{props.title}</Text>
+      <VStack alignment="leading" spacing={12} modifiers={[padding({ horizontal: 20, vertical: 18 }), activityBackgroundTint(props.bg)]}>
+        <HStack>
+          {chip(props.muted)}
           <Spacer />
-          <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(props.muted), lineLimit(1)]}>{message}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted), lineLimit(1)]}>{props.ends || props.day}</Text>
         </HStack>
-        <HStack spacing={12}>
-          {timer(44, props.ink)}
+        <HStack alignment="lastTextBaseline" spacing={12}>
+          <Text modifiers={[font({ size: 20, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.6)]}>{props.title}</Text>
           <Spacer />
-          <VStack alignment="trailing" spacing={2}>
-            <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted)]}>{stale ? 'Up next' : props.mode === 'class' ? 'Then' : 'Next'}</Text>
-            <Text modifiers={[font({ size: 14, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(2), minimumScaleFactor(0.7)]}>{nextText}</Text>
-          </VStack>
+          {timer(40, props.ink)}
         </HStack>
         {bar}
+        {nextText ? (
+          <HStack spacing={6}>
+            <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted)]}>{stale ? 'Up next' : 'Next'}</Text>
+            <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.7)]}>{nextText}</Text>
+          </HStack>
+        ) : null}
       </VStack>
     ),
-    compactLeading: <Image systemName={symbol as never} size={14} color={props.accent} />,
+    compactLeading: <Image systemName={symbol as never} size={13} color={props.accent} modifiers={[padding({ leading: 2 })]} />,
     compactTrailing: stale ? (
-      <Image systemName={'bell.fill' as never} size={14} color={props.accent} />
+      <Image systemName={'bell.fill' as never} size={13} color={props.accent} />
     ) : (
-      <Text timerInterval={range} countsDown modifiers={[font({ size: 15, weight: 'semibold', design }), monospacedDigit(), foregroundStyle(props.islandInk), lineLimit(1), minimumScaleFactor(0.6), frame({ maxWidth: 58 })]} />
+      <Text timerInterval={range} countsDown modifiers={[font({ size: 15, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(props.accent), lineLimit(1), minimumScaleFactor(0.6), frame({ maxWidth: 56 })]} />
     ),
     minimal: stale ? (
       <Image systemName={'bell.fill' as never} size={12} color={props.accent} />
     ) : (
-      <Text timerInterval={range} countsDown modifiers={[font({ size: 11, weight: 'semibold', design }), monospacedDigit(), foregroundStyle(props.accent), lineLimit(1), minimumScaleFactor(0.5)]} />
+      <Text timerInterval={range} countsDown modifiers={[font({ size: 11, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(props.accent), lineLimit(1), minimumScaleFactor(0.5)]} />
     ),
-    expandedLeading: (
-      <HStack spacing={6}>
-        <Image systemName={symbol as never} size={16} color={props.accent} />
-        <Text modifiers={[font({ size: 16, weight: 'semibold' }), foregroundStyle(props.islandInk), lineLimit(1), minimumScaleFactor(0.6)]}>{props.title}</Text>
-      </HStack>
-    ),
-    expandedTrailing: timer(34, props.islandInk),
+    expandedLeading: <VStack alignment="leading" spacing={4} modifiers={[padding({ leading: 6, top: 4 })]}>{chip(props.islandMuted)}<Text modifiers={[font({ size: 17, weight: 'semibold' }), foregroundStyle(props.islandInk), lineLimit(1), minimumScaleFactor(0.6)]}>{props.title}</Text></VStack>,
+    expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 6, top: 4 })]}>{timer(32, props.islandInk)}</VStack>,
     expandedBottom: (
-      <VStack alignment="leading" spacing={6}>
-        <Text modifiers={[font({ size: 13, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{`${message} · ${nextText}`}</Text>
+      <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>
         {bar}
+        <HStack>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{nextText ? `Next  ${nextText}` : ''}</Text>
+          <Spacer />
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{props.ends}</Text>
+        </HStack>
       </VStack>
     ),
   };
