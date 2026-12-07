@@ -15,7 +15,7 @@ import { THEME_ALIASES } from './theme-aliases';
 import { RAW_THEMES, type RawTheme } from './theme-data';
 import { typeFor, type TypeSpec } from './typefaces';
 
-export type Engine = 'flap' | 'dial' | 'ring' | 'led' | 'lcd' | 'nixie' | 'ink' | 'reel' | 'deco' | 'race' | 'x' | 'y';
+export type Engine = 'flap' | 'dial' | 'ring' | 'led' | 'lcd' | 'nixie' | 'ink' | 'reel' | 'deco' | 'race' | 'glass' | 'x' | 'y';
 export type HeroFont = 'sans' | 'serif' | 'mono' | 'rounded';
 export type Effect = 'none' | 'stars' | 'snow' | 'petals' | 'embers' | 'fireflies' | 'bubbles' | 'rain' | 'scanlines' | 'dust' | 'glints' | 'bokeh';
 export type Numerals = 'arabic' | 'roman' | 'quarters' | 'none';
@@ -118,6 +118,8 @@ const EXTRA: RawTheme[] = [
  * quiet palettes, one accent each, good contrast in light and dark. Shown first in the picker.
  */
 const CLEAN: RawTheme[] = [
+  { id: 'glass-night', name: 'Lock Screen', group: 'Clean', bg: '#0b1630', ink: '#ffffff', accent: '#8fb4ff', style: 'glass', fonts: 'sans' },
+  { id: 'glass-day', name: 'Lock Screen Light', group: 'Clean', bg: '#cfe0f5', ink: '#0d1a2e', accent: '#2f6fdc', style: 'glass', fonts: 'sans' },
   { id: 'clean-paper', name: 'Paper', group: 'Clean', bg: '#f7f5f0', ink: '#1c1b19', accent: '#d9472b', style: 'ink', fonts: 'sans' },
   { id: 'clean-graphite', name: 'Graphite', group: 'Clean', bg: '#121314', ink: '#f2f2ef', accent: '#ff9f0a', style: 'ink', fonts: 'sans' },
   { id: 'clean-midnight', name: 'Midnight', group: 'Clean', bg: '#0c1122', ink: '#eef1fb', accent: '#7c93ff', style: 'ink', fonts: 'sans' },
@@ -132,6 +134,8 @@ const CLEAN: RawTheme[] = [
 
 /** One quiet live effect, only where it fits the theme. */
 const EFFECTS: Record<string, Effect> = {
+  'glass-night': 'bokeh',
+  'glass-day': 'bokeh',
   jade: 'dust',
   jackpot: 'glints',
   vegas: 'bokeh',
@@ -161,7 +165,7 @@ function engineOf(style: string): { engine: Engine; dialStyle: DialStyle } {
   if (style.startsWith('dial:')) return { engine: 'dial', dialStyle: style.slice(5) as DialStyle };
   if (style.startsWith('x:')) return { engine: 'x', dialStyle: 'watch' };
   if (style.startsWith('y:')) return { engine: 'y', dialStyle: 'watch' };
-  const map: Record<string, Engine> = { reel: 'reel', reelbare: 'reel', deco: 'deco', flap: 'flap', tape: 'flap', led: 'led', dots: 'led', lcd: 'lcd', seven: 'lcd', nixie: 'nixie', ink: 'ink', word: 'ink', bars: 'ink', ring: 'ring', race: 'race' };
+  const map: Record<string, Engine> = { reel: 'reel', reelbare: 'reel', deco: 'deco', flap: 'flap', tape: 'flap', led: 'led', dots: 'led', lcd: 'lcd', seven: 'lcd', nixie: 'nixie', ink: 'ink', word: 'ink', bars: 'ink', ring: 'ring', race: 'race', glass: 'glass' };
   return { engine: map[style] ?? 'flap', dialStyle: 'watch' };
 }
 

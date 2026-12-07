@@ -14,6 +14,7 @@ import { alpha, mix, type Theme } from '@/lib/themes';
 
 import { Glass } from './glass';
 import { DecoBoard, ReelBoard, SmallLuxeClock } from './luxe-boards';
+import { GlassBoard } from './glass-board';
 import { RaceBoard } from './race-board';
 
 /** The theme's countdown font. */
@@ -142,6 +143,8 @@ export function Board(props: BoardProps) {
       return <DecoBoard {...props} />;
     case 'race':
       return <RaceBoard {...props} />;
+    case 'glass':
+      return <GlassBoard {...props} />;
     default:
       return <FlapBoard {...props} />;
   }
