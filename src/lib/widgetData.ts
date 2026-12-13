@@ -8,7 +8,7 @@ import type { ClassDetail } from './alerts';
 import { addDays, fmtDate, fmtTime, nyParts, nyWallToMs, toMin } from './nytime';
 import { nameFor, nowState, periodTitle, roomOf, scheduleFor, type NowState, type ScheduleData } from './schedule';
 import type { Theme } from './themes';
-import type { BellProps } from '../widgets/layouts';
+import type { BellPlan, BellProps } from '../widgets/layouts';
 
 export interface WidgetEntry {
   at: number;
@@ -138,6 +138,28 @@ export function bellProps(st: NowState, names: Record<string, string>, details: 
     end: 0,
     next: nd && nd.periods[0] ? `First bell ${fmtTime(nd.periods[0].start, h24)}` : '',
   };
+}
+
+/**
+ * The rest of today for the Live Activity (see BellActivity): every class that has not started
+ * yet, and what to say when the last one is over. The banner uses it to move on to the next
+ * class by itself when the bell rings with the app closed. Kept short on purpose: a Live
+ * Activity may carry only about 4 KB, so at most `max` classes ride along.
+ */
+export function bellPlan(st: NowState, data: ScheduleData, names: Record<string, string>, h24: boolean, realNow: number, clockNow: number, max = 7): BellPlan {
+  const shift = realNow - clockNow;
+  const c = st.day.periods
+    .filter((p) => toMin(p.start) * 60 > st.secOfDay)
+    .slice(0, max)
+    .map((p) => {
+      const name = nameFor(p, names);
+      return { t: name, s: shortName(p, name), a: nyWallToMs(st.date, p.start) + shift, b: nyWallToMs(st.date, p.end) + shift, f: fmtTime(p.start, h24), g: fmtTime(p.end, h24) };
+    });
+  // What the app itself shows after the last bell: the same words, worked out for that moment.
+  const last = st.day.periods[st.day.periods.length - 1];
+  const after = last ? nowState(nyWallToMs(st.date, last.end) + 1000, data) : st;
+  const nd = after.nextSchoolDay;
+  return { c, dt: 'Done for today', dn: nd && nd.periods[0] ? `First bell ${fmtTime(nd.periods[0].start, h24)}` : '' };
 }
 
 /**

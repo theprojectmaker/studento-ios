@@ -63,6 +63,34 @@ export interface BellProps {
   /** Light-on-black colors for the Dynamic Island, which is always black. */
   islandInk: string;
   islandMuted: string;
+  /**
+   * Live Activity only: the rest of today, so the banner can move on to the next class by itself
+   * when the bell rings with the app closed (see BellActivity). Left out for the widgets, which
+   * have a timeline instead.
+   */
+  plan?: BellPlan;
+}
+
+/** A class still to come today, with short keys: a Live Activity may carry only about 4 KB. */
+export interface PlanClass {
+  /** Class name. */
+  t: string;
+  /** Short name for the chip and the Dynamic Island: "ENG", "P4". */
+  s: string;
+  /** Start and end (epoch ms). */
+  a: number;
+  b: number;
+  /** Start and end as text: "10:12", "10:53". */
+  f: string;
+  g: string;
+}
+
+export interface BellPlan {
+  /** Classes that start after the moment the app last wrote the banner, in order. */
+  c: PlanClass[];
+  /** What to say once the last one is over: "Done for today", and e.g. "First bell 8:00". */
+  dt: string;
+  dn: string;
 }
 
 export function BellWidget(props: BellProps, env: WidgetEnvironment) {
@@ -313,78 +341,127 @@ export function DayWidget(props: BellProps, env: WidgetEnvironment) {
 /**
  * Lock Screen banner + Dynamic Island, Apple style: the theme color as a solid tint, a small
  * symbol and the class, one big countdown, what's next, and the progress bar along the bottom.
- * The little message follows how much of the period is left (worked out each time iOS draws
- * the banner). Ticking numbers use solid colors: iOS freezes timers drawn with a gradient.
+ * Ticking numbers use solid colors: iOS freezes timers drawn with a gradient.
+ *
+ * Moving on without the app: iOS draws this again by itself at the moment the countdown ends
+ * (the stale date the app sets). Nothing else runs then, no app and no server, so the banner
+ * carries the rest of today (`props.plan`) and picks the next class by the clock right here.
+ * After that one redraw iOS does not promise another until the app is opened, so the rolled-over
+ * banner is built to stay right on its own: the next class's countdown starts ticking when that
+ * class starts, and the two classes after it each have a small countdown of their own.
  */
 export function BellActivity(props: BellProps, env: LiveActivityEnvironment) {
   'widget';
-  // Premium banner, Dec 2026: one calm card. Small caps label on top, the class on the left and
-  // a big rounded countdown on the right, a hairline progress bar, then what's next in small type.
-  // Ticking numbers use solid colors: iOS freezes timers drawn with a gradient.
-  const range = { lower: new Date(props.start), upper: new Date(props.end) };
+  const nowMs = Date.now();
   const stale = env.isStale === true;
-  const symbol = props.mode === 'class' ? 'book.closed.fill' : props.mode === 'passing' ? 'figure.walk' : props.mode === 'before' ? 'sunrise.fill' : 'moon.stars.fill';
-  const kind = stale ? 'BELL RANG' : props.mode === 'class' ? (props.short || 'CLASS').toUpperCase() : props.mode === 'passing' ? 'PASSING' : props.mode === 'before' ? 'BEFORE SCHOOL' : 'TODAY';
+  const plan = props.plan;
+  // What the app last wrote has run out: the bell rang while the app was closed.
+  const over = props.end > 0 && (stale || nowMs >= props.end - 1000);
+  const list = over && plan ? plan.c : [];
+  let at = -1;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].b > nowMs + 1000) {
+      at = i;
+      break;
+    }
+  }
+  const seg = at >= 0 ? list[at] : null;
+  const rolled = over && !!plan;
+  const done = rolled && !seg;
+  // Older banners (started before the plan existed) keep the old "bell rang" look.
+  const rang = over && !plan;
+
+  const title = seg ? seg.t : done && plan ? plan.dt : props.title;
+  const range = seg ? { lower: new Date(seg.a), upper: new Date(seg.b) } : { lower: new Date(props.start), upper: new Date(props.end) };
+  const mode = seg ? 'class' : done ? 'off' : props.mode;
+  const symbol = mode === 'class' ? 'book.closed.fill' : mode === 'passing' ? 'figure.walk' : mode === 'before' ? 'sunrise.fill' : 'moon.stars.fill';
+  const kind = rang
+    ? 'BELL RANG'
+    : seg
+      ? (seg.s || 'CLASS').toUpperCase()
+      : mode === 'class'
+        ? (props.short || 'CLASS').toUpperCase()
+        : mode === 'passing'
+          ? 'PASSING'
+          : mode === 'before'
+            ? 'BEFORE SCHOOL'
+            : 'TODAY';
+  // Top right: when a class runs. Rolled over, it says both ends, which stays true before and during the class.
+  const when = seg ? `${seg.f} – ${seg.g}` : done ? props.day : props.ends || props.day;
   const midnight = new Date(props.start || props.end || 0);
   midnight.setHours(0, 0, 0, 0);
   const dayRange = { lower: midnight, upper: new Date(midnight.getTime() + 86400000) };
   const timer = (size: number, color: string, weight: 'semibold' | 'medium' = 'semibold') =>
-    stale ? (
+    done ? null : rang ? (
       <Text timerInterval={dayRange} modifiers={[font({ size, weight, design: 'rounded' }), monospacedDigit(), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.5)]} />
     ) : (
       <Text timerInterval={range} countsDown modifiers={[font({ size, weight, design: 'rounded' }), monospacedDigit(), foregroundStyle(color), lineLimit(1), minimumScaleFactor(0.5)]} />
     );
-  const bar = stale ? null : <ProgressView timerInterval={range} countsDown modifiers={[tint(props.accent), progressViewStyle('linear'), labelsHidden(), frame({ height: 4, alignment: 'top' }), clipShape('capsule'), clipped()]} />;
-  const nextText = (props.next || props.day).replace(/^Next: /, '');
+  const bar = done || rang ? null : <ProgressView timerInterval={range} countsDown modifiers={[tint(props.accent), progressViewStyle('linear'), labelsHidden(), frame({ height: 4, alignment: 'top' }), clipShape('capsule'), clipped()]} />;
+  const then = seg ? list.slice(at + 1, at + 3) : [];
+  const nextText = seg ? (then[0] ? `${then[0].t} ${then[0].f}` : 'Last class today') : done && plan ? plan.dn : (props.next || props.day).replace(/^Next: /, '');
   const chip = (ink: string) => (
     <HStack spacing={5}>
       <Image systemName={symbol as never} size={11} color={props.accent} />
       <Text modifiers={[font({ size: 11, weight: 'semibold' }), kerning(1.2), foregroundStyle(ink), lineLimit(1)]}>{kind}</Text>
     </HStack>
   );
+  // Rolled over: the classes after the next one, each with its own small countdown that starts by itself.
+  const thenRow = (c: PlanClass, i: number) => (
+    <HStack key={i} spacing={6}>
+      <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted)]}>{i === 0 ? 'Then' : 'After'}</Text>
+      <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.7)]}>{c.t}</Text>
+      <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted), lineLimit(1)]}>{c.f}</Text>
+      <Spacer />
+      <Text timerInterval={{ lower: new Date(c.a), upper: new Date(c.b) }} countsDown modifiers={[font({ size: 12, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(props.muted), lineLimit(1)]} />
+    </HStack>
+  );
 
   return {
     banner: (
-      <VStack alignment="leading" spacing={12} modifiers={[padding({ horizontal: 20, vertical: 18 }), activityBackgroundTint(props.bg)]}>
+      <VStack alignment="leading" spacing={then.length > 1 ? 9 : 12} modifiers={[padding({ horizontal: 20, vertical: then.length > 1 ? 14 : 18 }), activityBackgroundTint(props.bg)]}>
         <HStack>
           {chip(props.muted)}
           <Spacer />
-          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted), lineLimit(1)]}>{props.ends || props.day}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted), lineLimit(1)]}>{when}</Text>
         </HStack>
         <HStack alignment="lastTextBaseline" spacing={12}>
-          <Text modifiers={[font({ size: 20, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.6)]}>{props.title}</Text>
+          <Text modifiers={[font({ size: 20, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.6)]}>{title}</Text>
           <Spacer />
-          {timer(40, props.ink)}
+          {/* a little smaller when two more rows have to fit under it: the banner has a height limit */}
+          {timer(then.length > 1 ? 34 : 40, props.ink)}
         </HStack>
         {bar}
-        {nextText ? (
+        {then.length > 0 ? (
+          then.map(thenRow)
+        ) : nextText ? (
           <HStack spacing={6}>
-            <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted)]}>{stale ? 'Up next' : 'Next'}</Text>
+            {seg || done ? null : <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.muted)]}>{rang ? 'Up next' : 'Next'}</Text>}
             <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(props.ink), lineLimit(1), minimumScaleFactor(0.7)]}>{nextText}</Text>
           </HStack>
         ) : null}
       </VStack>
     ),
     compactLeading: <Image systemName={symbol as never} size={13} color={props.accent} modifiers={[padding({ leading: 2 })]} />,
-    compactTrailing: stale ? (
-      <Image systemName={'bell.fill' as never} size={13} color={props.accent} />
+    compactTrailing: done || rang ? (
+      <Image systemName={(done ? 'checkmark' : 'bell.fill') as never} size={13} color={props.accent} />
     ) : (
       <Text timerInterval={range} countsDown modifiers={[font({ size: 15, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(props.accent), lineLimit(1), minimumScaleFactor(0.6), frame({ maxWidth: 56 })]} />
     ),
-    minimal: stale ? (
-      <Image systemName={'bell.fill' as never} size={12} color={props.accent} />
+    minimal: done || rang ? (
+      <Image systemName={(done ? 'checkmark' : 'bell.fill') as never} size={12} color={props.accent} />
     ) : (
       <Text timerInterval={range} countsDown modifiers={[font({ size: 11, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(props.accent), lineLimit(1), minimumScaleFactor(0.5)]} />
     ),
-    expandedLeading: <VStack alignment="leading" spacing={4} modifiers={[padding({ leading: 6, top: 4 })]}>{chip(props.islandMuted)}<Text modifiers={[font({ size: 17, weight: 'semibold' }), foregroundStyle(props.islandInk), lineLimit(1), minimumScaleFactor(0.6)]}>{props.title}</Text></VStack>,
+    expandedLeading: <VStack alignment="leading" spacing={4} modifiers={[padding({ leading: 6, top: 4 })]}>{chip(props.islandMuted)}<Text modifiers={[font({ size: 17, weight: 'semibold' }), foregroundStyle(props.islandInk), lineLimit(1), minimumScaleFactor(0.6)]}>{title}</Text></VStack>,
     expandedTrailing: <VStack alignment="trailing" modifiers={[padding({ trailing: 6, top: 4 })]}>{timer(32, props.islandInk)}</VStack>,
     expandedBottom: (
       <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 6, bottom: 4 })]}>
         {bar}
         <HStack>
-          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{nextText ? `Next  ${nextText}` : ''}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{nextText ? (seg || done ? nextText : `Next  ${nextText}`) : ''}</Text>
           <Spacer />
-          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{props.ends}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(props.islandMuted), lineLimit(1)]}>{seg ? when : done ? '' : props.ends}</Text>
         </HStack>
       </VStack>
     ),

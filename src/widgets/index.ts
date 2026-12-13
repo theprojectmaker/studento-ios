@@ -14,7 +14,7 @@ import { nowState } from '@/lib/schedule';
 import { detailsFor, getState, namesFor, scheduleData } from '@/lib/store';
 import { themeById } from '@/lib/themes';
 import { getTools } from '@/lib/tools';
-import { bellProps, focusProps, widgetTimeline } from '@/lib/widgetData';
+import { bellPlan, bellProps, focusProps, widgetTimeline } from '@/lib/widgetData';
 
 import type { BellProps } from './layouts';
 
@@ -93,8 +93,11 @@ export async function syncLiveActivity() {
     const running = activities.getInstances();
     const now = Date.now();
     const fake = s.prefs.testPeriod3 ? clockNow(true) : now;
-    const st = nowState(fake, scheduleData(s));
-    const props = bellProps(st, namesFor(s), detailsFor(s), themeById(s.prefs.theme), s.prefs.h24, now, fake);
+    const data = scheduleData(s);
+    const st = nowState(fake, data);
+    // The rest of today rides along, so the banner moves on to the next class by itself at the bell
+    // (iOS redraws it at the stale date below; no app and no server are involved).
+    const props: BellProps = { ...bellProps(st, namesFor(s), detailsFor(s), themeById(s.prefs.theme), s.prefs.h24, now, fake), plan: bellPlan(st, data, namesFor(s), s.prefs.h24, now, fake) };
     const wanted = s.prefs.liveActivity && props.mode !== 'off' && props.end > now;
 
     if (!wanted) {
